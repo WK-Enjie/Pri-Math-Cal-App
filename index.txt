@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MathBlitz! — Fun Primary Math Game</title>
+  <style>
+    :root {
+      --bg-top: #7dd3fc;
+      --bg-bottom: #a7f3d0;
+      --shell: #ffffff;
+      --screen-bg: #fffbeb;
+      --screen-border: #f59e0b;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #3b82f6;
+      --primary-dark: #1d4ed8;
+      --ok: #22c55e;
+      --ok-dark: #15803d;
+      --warn: #f59e0b;
+      --warn-dark: #b45309;
+      --danger: #f43f5e;
+      --danger-dark: #be123c;
+      --purple: #8b5cf6;
+      --purple-dark: #6d28d9;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+
+    html, body {
+      margin: 0; padding: 0; min-height: 100dvh;
+      background: linear-gradient(160deg, var(--bg-top) 0%, var(--bg-bottom) 100%);
+      color: var(--text);
+      font-family: "Fredoka", "Trebuchet MS", system-ui, -apple-system, sans-serif;
+      display: flex; align-items: center; justify-content: center; overflow-x: hidden;
+    }
+
+    #confettiCanvas { position: fixed; inset: 0; pointer-events: none; z-index: 50; }
+
+    .app { width: 100%; max-width: 430px; min-height: 100dvh; padding: 12px; display: flex; flex-direction: column; justify-content: center; }
+
+    .calc-shell {
+      background: var(--shell); border-radius: 30px; padding: 18px;
+      box-shadow: 0 14px 0 rgba(2, 132, 199, 0.25), 0 24px 45px rgba(15, 23, 42, 0.18);
+      border: 4px solid #fff; display: flex; flex-direction: column; gap: 14px;
+    }
+
+    .calc-shell.shake { animation: shake 0.35s ease; }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px) rotate(-1deg); }
+      60% { transform: translateX(8px) rotate(1deg); }
+    }
+
+    .header { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; }
+    .brand { display: flex; align-items: center; gap: 8px; }
+    .mascot { font-size: 1.9rem; line-height: 1; }
+    .brand h1 { font-size: 1.3rem; margin: 0; color: #0284c7; font-weight: 900; }
+
+    .icon-btn {
+      background: #e0f2fe; color: #0369a1; border: 2px solid #bae6fd;
+      border-radius: 14px; padding: 6px 11px; font-size: 0.9rem; font-weight: 800;
+      cursor: pointer; touch-action: manipulation;
+    }
+
+    .screen {
+      background: var(--screen-bg); border-radius: 22px; padding: 14px;
+      border: 4px solid var(--screen-border); position: relative; min-height: 162px;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+
+    .screen.flash-ok { border-color: var(--ok); background: #f0fdf4; }
+    .screen.flash-bad { border-color: var(--danger); background: #fff1f2; }
+
+    .hud { display: flex; justify-content: space-between; font-size: 0.88rem; font-weight: 800; color: #475569; }
+    .pill { background: #fff; padding: 3px 9px; border-radius: 999px; box-shadow: 0 2px 0 rgba(0,0,0,0.06); }
+
+    .timer-bar-wrap { width: 100%; height: 10px; background: #fde68a; border-radius: 99px; overflow: hidden; margin: 8px 0; }
+    .timer-bar { height: 100%; width: 100%; background: var(--ok); border-radius: 99px; transition: width 0.08s linear; }
+
+    .question-display { text-align: center; font-size: 2.5rem; font-weight: 900; color: #0f172a; line-height: 1.1; }
+    .input-display {
+      text-align: center; font-size: 2rem; font-weight: 900; color: var(--primary);
+      min-height: 2.4rem; margin-top: 6px; background: #fff; border-radius: 14px;
+      border: 2px dashed #cbd5e1; display: flex; align-items: center; justify-content: center;
+    }
+
+    .feedback-pill {
+      position: absolute; top: -14px; left: 50%; transform: translateX(-50%);
+      font-size: 0.88rem; font-weight: 900; padding: 4px 14px; border-radius: 999px;
+      opacity: 0; pointer-events: none; white-space: nowrap;
+    }
+    .feedback-pill.show { opacity: 1; }
+    .feedback-pill.ok { background: var(--ok); color: #fff; }
+    .feedback-pill.bad { background: var(--danger); color: #fff; }
+
+    .panel { display: flex; flex-direction: column; gap: 11px; }
+    .setting-group { background: #f1f5f9; border-radius: 18px; padding: 10px; }
+    .setting-label { display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 800; color: #475569; text-transform: uppercase; margin-bottom: 6px; }
+
+    .btn-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .btn-row.two { grid-template-columns: repeat(2, 1fr); }
+
+    .opt-btn {
+      background: #fff; color: #334155; border: 2px solid #cbd5e1; border-radius: 14px;
+      padding: 9px 6px; font-size: 0.88rem; font-weight: 800; cursor: pointer;
+      box-shadow: 0 4px 0 #cbd5e1; touch-action: manipulation;
+    }
+    .opt-btn.active { background: var(--primary); color: #fff; border-color: var(--primary-dark); box-shadow: 0 4px 0 var(--primary-dark); }
+
+    input[type="range"] { width: 100%; accent-color: var(--warn); }
+
+    .start-btn {
+      width: 100%; background: var(--ok); color: #fff; border: none; border-radius: 18px;
+      padding: 15px; font-size: 1.2rem; font-weight: 900; text-transform: uppercase;
+      cursor: pointer; box-shadow: 0 6px 0 var(--ok-dark); touch-action: manipulation;
+    }
+    .start-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ok-dark); }
+
+    .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .key {
+      background: #e0f2fe; color: #0f172a; border: none; border-radius: 18px; height: 60px;
+      font-size: 1.7rem; font-weight: 900; cursor: pointer; box-shadow: 0 5px 0 #7dd3fc;
+      touch-action: manipulation;
+    }
+    .key:active { transform: translateY(4px); box-shadow: 0 1px 0 #7dd3fc; }
+    .key.clear { background: var(--danger); color: #fff; box-shadow: 0 5px 0 var(--danger-dark); font-size: 1.2rem; }
+    .key.fn { background: var(--purple); color: #fff; box-shadow: 0 5px 0 var(--purple-dark); font-size: 1.3rem; }
+    .key.enter { grid-column: span 3; background: var(--warn); color: #fff; box-shadow: 0 5px 0 var(--warn-dark); font-size: 1.2rem; height: 56px; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .stat-card { background: #f1f5f9; border-radius: 16px; padding: 12px; text-align: center; }
+    .stat-card .val { font-size: 1.45rem; font-weight: 900; color: var(--primary); }
+    .stat-card .lbl { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; font-weight: 800; }
+
+    .review-toggle { width: 100%; background: #e2e8f0; color: #334155; border: none; border-radius: 14px; padding: 11px; font-weight: 800; cursor: pointer; }
+    .review-list { max-height: 165px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; font-size: 0.9rem; font-weight: 700; }
+    .review-item { display: flex; justify-content: space-between; background: #f0fdf4; padding: 8px 12px; border-radius: 10px; border-left: 5px solid var(--ok); }
+    .review-item.bad { background: #fff1f2; border-left-color: var(--danger); }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <canvas id="confettiCanvas"></canvas>
+  <div class="app">
+    <div class="calc-shell" id="shell">
+      <div class="header">
+        <div class="brand">
+          <span class="mascot" id="mascot">🤖</span>
+          <h1>MathBlitz!</h1>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button class="icon-btn" id="soundBtn">🔊</button>
+          <button class="icon-btn hidden" id="quitBtn">Menu</button>
+        </div>
+      </div>
+
+      <div id="setupView" class="panel">
+        <div class="screen" style="min-height:84px; justify-content:center; text-align:center;">
+          <div style="font-size:1.3rem; font-weight:900; color:#0284c7;">Ready to Play? 🎉</div>
+          <div id="highScoreBanner" style="font-size:0.88rem; font-weight:800; color:#f59e0b; margin-top:4px;">Best Score: 0 ⭐</div>
+        </div>
+
+        <div class="setting-group">
+          <div class="setting-label"><span>Pick Numbers</span></div>
+          <div class="btn-row" id="diffBtns">
+            <button class="opt-btn active" data-val="easy">1 – 10</button>
+            <button class="opt-btn" data-val="medium">1 – 25</button>
+            <button class="opt-btn" data-val="hard">1 – 99</button>
+          </div>
+        </div>
+
+        <div class="setting-group">
+          <div class="setting-label"><span>Pick Mode</span></div>
+          <div class="btn-row" id="opBtns">
+            <button class="opt-btn" data-val="add">Add (+)</button>
+            <button class="opt-btn" data-val="sub">Sub (−)</button>
+            <button class="opt-btn active" data-val="mixed">Mixed</button>
+          </div>
+        </div>
+
+        <div class="setting-group">
+          <div class="setting-label"><span>Question Style</span></div>
+          <div class="btn-row" id="styleBtns">
+            <button class="opt-btn active" data-val="normal">Normal</button>
+            <button class="opt-btn" data-val="missing">Find ?</button>
+            <button class="opt-btn" data-val="both">Both</button>
+          </div>
+        </div>
+
+        <div class="setting-group">
+          <div class="setting-label">
+            <span>Time per Question</span>
+            <span id="timerLabel" style="color:#d97706;">10s</span>
+          </div>
+          <input type="range" id="timerSlider" min="3" max="21" value="10" />
+        </div>
+
+        <div class="setting-group">
+          <div class="setting-label"><span>How Many?</span></div>
+          <div class="btn-row" id="lenBtns">
+            <button class="opt-btn active" data-val="10">10 Qs</button>
+            <button class="opt-btn" data-val="20">20 Qs</button>
+            <button class="opt-btn" data-val="30">30 Qs</button>
+          </div>
+        </div>
+
+        <button class="start-btn" id="startBtn">Let's Go! ▶</button>
+      </div>
+
+      <div id="gameView" class="panel hidden">
+        <div class="screen" id="screen">
+          <div class="feedback-pill" id="feedbackPill"></div>
+          <div class="hud">
+            <span class="pill" id="hudProgress">Q 1/10</span>
+            <span class="pill" id="hudStreak">🔥 0</span>
+            <span class="pill" id="hudScore">⭐ 0</span>
+          </div>
+          <div class="timer-bar-wrap" id="timerBarWrap"><div class="timer-bar" id="timerBar"></div></div>
+          <div class="question-display" id="questionText">6 + 4</div>
+          <div class="input-display" id="inputText"><span style="color:#cbd5e1;">?</span></div>
+        </div>
+
+        <div class="keypad" id="keypad">
+          <button class="key" data-key="7">7</button>
+          <button class="key" data-key="8">8</button>
+          <button class="key" data-key="9">9</button>
+          <button class="key" data-key="4">4</button>
+          <button class="key" data-key="5">5</button>
+          <button class="key" data-key="6">6</button>
+          <button class="key" data-key="1">1</button>
+          <button class="key" data-key="2">2</button>
+          <button class="key" data-key="3">3</button>
+          <button class="key clear" data-key="clear">C</button>
+          <button class="key" data-key="0">0</button>
+          <button class="key fn" data-key="back">⌫</button>
+          <button class="key enter" data-key="enter">CHECK ✓</button>
+        </div>
+      </div>
+
+      <div id="resultsView" class="panel hidden">
+        <div class="screen" style="min-height:96px; justify-content:center; text-align:center;">
+          <div id="resultTitle" style="font-size:1rem; font-weight:800; color:#f59e0b;">AWESOME JOB! 🏆</div>
+          <div style="font-size:2.1rem; font-weight:900; color:#0284c7;" id="finalScore">0 pts</div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card"><div class="val" id="statCorrect">0/10</div><div class="lbl">Correct</div></div>
+          <div class="stat-card"><div class="val" id="statSpeed">0.0s</div><div class="lbl">Avg Speed</div></div>
+          <div class="stat-card"><div class="val" id="statStreak">0</div><div class="lbl">Best Streak</div></div>
+          <div class="stat-card"><div class="val" id="statBest">0</div><div class="lbl">Best Score</div></div>
+        </div>
+
+        <button class="review-toggle" id="reviewToggle">See Answers</button>
+        <div class="review-list hidden" id="reviewList"></div>
+
+        <button class="start-btn" id="playAgainBtn">Play Again! 🔄</button>
+        <button class="review-toggle" id="backMenuBtn">Back to Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const config = { difficulty: 'easy', op: 'mixed', style: 'normal', timePerQ: 10, length: 10, sound: true };
+    let state = { running: false, qIndex: 0, score: 0, streak: 0, bestStreak: 0, currentQ: null, input: '', qStartTime: 0, timerId: null, locked: false, log: [], used: new Set() };
+    const HIGH_SCORE_KEY = 'mathblitz_kids_best_v2';
+    const cheers = ['Awesome! 🌟', 'Great Job! 🎉', 'Super! ⚡', 'Yay! 🎈', 'Smart! 🧠'];
+    let audioCtx = null;
+    const el = (id) => document.getElementById(id);
+
+    function playTone(freq, dur = 0.09, type = 'sine', vol = 0.1) {
+      if (!config.sound) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = type; o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        g.gain.setValueAtTime(vol, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + dur);
+      } catch (_) {}
+    }
+
+    const sfx = {
+      tap: () => playTone(660, 0.05, 'triangle', 0.06),
+      ok: () => { playTone(523, 0.09); setTimeout(() => playTone(659, 0.09), 70); setTimeout(() => playTone(784, 0.15), 140); },
+      bad: () => { playTone(260, 0.12, 'triangle', 0.09); setTimeout(() => playTone(210, 0.18, 'triangle', 0.09), 90); },
+      win: () => [523, 659, 784, 1046].forEach((n, i) => setTimeout(() => playTone(n, 0.16), i * 100))
+    };
+
+    const canvas = el('confettiCanvas'), ctx = canvas.getContext('2d');
+    let confetti = [];
+    function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+    window.addEventListener('resize', resizeCanvas); resizeCanvas();
+
+    function burstConfetti(count = 20) {
+      const colors = ['#f43f5e', '#f59e0b', '#22c55e', '#3b82f6', '#8b5cf6'];
+      for (let i = 0; i < count; i++) {
+        confetti.push({ x: canvas.width / 2, y: canvas.height / 3, vx: (Math.random() - 0.5) * 12, vy: (Math.random() - 0.9) * 12, size: 6 + Math.random() * 6, color: colors[i % colors.length], life: 60 + Math.random() * 25 });
+      }
+      if (confetti.length === count) animateConfetti();
+    }
+    function animateConfetti() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      confetti.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.35; p.life--; ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, p.size, p.size); });
+      confetti = confetti.filter(p => p.life > 0);
+      if (confetti.length) requestAnimationFrame(animateConfetti);
+    }
+
+    const getBest = () => Number(localStorage.getItem(HIGH_SCORE_KEY) || 0);
+    const updateBanner = () => el('highScoreBanner').textContent = `Best Score: ${getBest()} ⭐`;
+
+    function bindGroup(id, key, isNum = false) {
+      el(id).addEventListener('click', (e) => {
+        const b = e.target.closest('.opt-btn');
+        if (!b) return;
+        el(id).querySelectorAll('.opt-btn').forEach(x => x.classList.remove('active'));
+        b.classList.add('active');
+        config[key] = isNum ? Number(b.dataset.val) : b.dataset.val;
+        sfx.tap();
+      });
+    }
+    bindGroup('diffBtns', 'difficulty');
+    bindGroup('opBtns', 'op');
+    bindGroup('styleBtns', 'style');
+    bindGroup('lenBtns', 'length', true);
+
+    el('timerSlider').addEventListener('input', (e) => {
+      const v = Number(e.target.value);
+      config.timePerQ = v;
+      el('timerLabel').textContent = v === 21 ? 'No Timer' : `${v}s`;
+    });
+    el('soundBtn').addEventListener('click', () => {
+      config.sound = !config.sound;
+      el('soundBtn').textContent = config.sound ? '🔊' : '🔇';
+    });
+
+    const rand = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+
+    function generateQuestion() {
+      const max = config.difficulty === 'easy' ? 10 : config.difficulty === 'medium' ? 25 : 99;
+      let op = config.op === 'mixed' ? (Math.random() < 0.5 ? 'add' : 'sub') : config.op;
+      let style = config.style === 'both' ? (Math.random() < 0.5 ? 'normal' : 'missing') : config.style;
+
+      let a = rand(1, max), b = rand(1, max);
+      if (op === 'sub' && b > a) [a, b] = [b, a];
+      const total = op === 'add' ? a + b : a - b;
+      const sym = op === 'add' ? '+' : '−';
+
+      if (style === 'normal') {
+        return { text: `${a} ${sym} ${b}`, answer: total, full: `${a} ${sym} ${b} = ${total}` };
+      }
+      // Missing number variants
+      const slot = Math.random() < 0.5 ? 1 : 2;
+      if (slot === 1) {
+        return { text: `? ${sym} ${b} = ${total}`, answer: a, full: `${a} ${sym} ${b} = ${total}` };
+      }
+      return { text: `${a} ${sym} ? = ${total}`, answer: b, full: `${a} ${sym} ${b} = ${total}` };
+    }
+
+    function showView(v) {
+      el('setupView').classList.toggle('hidden', v !== 'setup');
+      el('gameView').classList.toggle('hidden', v !== 'game');
+      el('resultsView').classList.toggle('hidden', v !== 'results');
+      el('quitBtn').classList.toggle('hidden', v !== 'game');
+    }
+
+    function startGame() {
+      state = { running: true, qIndex: 0, score: 0, streak: 0, bestStreak: 0, currentQ: null, input: '', qStartTime: 0, timerId: null, locked: false, log: [], used: new Set() };
+      el('mascot').textContent = '😄';
+      sfx.ok(); showView('game'); nextQuestion();
+    }
+
+    function nextQuestion() {
+      clearInterval(state.timerId);
+      state.locked = false; state.input = '';
+      let q = generateQuestion();
+      for (let i = 0; i < 20 && state.used.has(q.text); i++) q = generateQuestion();
+      state.used.add(q.text);
+      state.currentQ = q;
+
+      el('questionText').textContent = q.text;
+      el('inputText').innerHTML = '<span style="color:#cbd5e1;">?</span>';
+      el('hudProgress').textContent = `Q ${state.qIndex + 1}/${config.length}`;
+      el('hudStreak').textContent = `🔥 ${state.streak}`;
+      el('hudScore').textContent = `⭐ ${state.score}`;
+      state.qStartTime = performance.now();
+
+      const wrap = el('timerBarWrap'), bar = el('timerBar');
+      if (config.timePerQ === 21) { wrap.style.visibility = 'hidden'; }
+      else {
+        wrap.style.visibility = 'visible'; bar.style.width = '100%'; bar.style.backgroundColor = 'var(--ok)';
+        const ms = config.timePerQ * 1000;
+        state.timerId = setInterval(() => {
+          const rem = Math.max(0, 1 - (performance.now() - state.qStartTime) / ms);
+          bar.style.width = `${rem * 100}%`;
+          if (rem < 0.3) bar.style.backgroundColor = 'var(--danger)';
+          else if (rem < 0.6) bar.style.backgroundColor = 'var(--warn)';
+          if (rem <= 0) handleSubmit(true);
+        }, 60);
+      }
+    }
+
+    function handleSubmit(timedOut = false) {
+      if (!state.running || state.locked || (!timedOut && state.input === '')) return;
+      clearInterval(state.timerId); state.locked = true;
+      const t = (performance.now() - state.qStartTime) / 1000;
+      const ok = !timedOut && Number(state.input) === state.currentQ.answer;
+      state.log.push({ full: state.currentQ.full, user: timedOut ? 'Time' : state.input, ok, t });
+
+      const pill = el('feedbackPill'), scr = el('screen');
+      if (ok) {
+        state.streak++; if (state.streak > state.bestStreak) state.bestStreak = state.streak;
+        const pts = 10 + (config.timePerQ === 21 ? 0 : Math.round(Math.max(0, (config.timePerQ - t) * 2)));
+        state.score += pts; sfx.ok(); burstConfetti(14);
+        el('mascot').textContent = '🥳';
+        pill.textContent = `${cheers[rand(0, cheers.length - 1)]} +${pts}`;
+        pill.className = 'feedback-pill show ok'; scr.classList.add('flash-ok');
+      } else {
+        state.streak = 0; sfx.bad(); el('mascot').textContent = '🤔';
+        el('shell').classList.remove('shake'); void el('shell').offsetWidth; el('shell').classList.add('shake');
+        pill.textContent = `Answer: ${state.currentQ.answer}`;
+        pill.className = 'feedback-pill show bad'; scr.classList.add('flash-bad');
+      }
+
+      setTimeout(() => {
+        pill.classList.remove('show'); scr.classList.remove('flash-ok', 'flash-bad');
+        if (!state.running) return;
+        if (state.qIndex + 1 >= config.length) endGame();
+        else { state.qIndex++; nextQuestion(); }
+      }, 650);
+    }
+
+    function endGame() {
+      state.running = false; clearInterval(state.timerId); sfx.win(); burstConfetti(50); el('mascot').textContent = '🏆';
+      if (state.score > getBest()) { localStorage.setItem(HIGH_SCORE_KEY, String(state.score)); el('resultTitle').textContent = 'NEW HIGH SCORE! 🏆'; }
+      else el('resultTitle').textContent = 'AWESOME JOB! 🎉';
+      const corr = state.log.filter(i => i.ok).length;
+      el('finalScore').textContent = `${state.score} pts`;
+      el('statCorrect').textContent = `${corr}/${config.length}`;
+      el('statSpeed').textContent = `${(state.log.reduce((s, i) => s + i.t, 0) / state.log.length).toFixed(1)}s`;
+      el('statStreak').textContent = state.bestStreak;
+      el('statBest').textContent = getBest();
+      const list = el('reviewList'); list.innerHTML = ''; list.classList.add('hidden');
+      state.log.forEach(i => {
+        const d = document.createElement('div');
+        d.className = `review-item ${i.ok ? '' : 'bad'}`;
+        d.innerHTML = `<span>${i.full}</span><span>${i.ok ? '✅' : `You: ${i.user}`}</span>`;
+        list.appendChild(d);
+      });
+      updateBanner(); showView('results');
+    }
+
+    function handleKey(k) {
+      if (!state.running || state.locked) return;
+      if (k === 'clear') { state.input = ''; sfx.tap(); }
+      else if (k === 'back') { state.input = state.input.slice(0, -1); sfx.tap(); }
+      else if (k === 'enter') { handleSubmit(false); return; }
+      else if (/^[0-9]$/.test(k) && state.input.length < 3) { state.input += k; sfx.tap(); }
+      el('inputText').innerHTML = state.input === '' ? '<span style="color:#cbd5e1;">?</span>' : state.input;
+    }
+
+    el('keypad').addEventListener('click', (e) => { const b = e.target.closest('.key'); if (b) handleKey(b.dataset.key); });
+    window.addEventListener('keydown', (e) => {
+      if (!state.running) return;
+      if (e.key >= '0' && e.key <= '9') handleKey(e.key);
+      else if (e.key === 'Backspace') handleKey('back');
+      else if (e.key === 'Enter') handleKey('enter');
+    });
+
+    el('startBtn').addEventListener('click', startGame);
+    el('playAgainBtn').addEventListener('click', startGame);
+    el('backMenuBtn').addEventListener('click', () => { el('mascot').textContent = '🤖'; showView('setup'); });
+    el('quitBtn').addEventListener('click', () => { state.running = false; clearInterval(state.timerId); el('mascot').textContent = '🤖'; showView('setup'); });
+    el('reviewToggle').addEventListener('click', () => {
+      const h = el('reviewList').classList.toggle('hidden');
+      el('reviewToggle').textContent = h ? 'See Answers' : 'Hide Answers';
+    });
+    updateBanner();
+  </script>
+</body>
+</html>
